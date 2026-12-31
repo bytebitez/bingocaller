@@ -1,0 +1,17 @@
+{
+  "name": "Bingo Iez",
+  "short_name": "Bingo Iez",
+  "description": "Bingo Iez — 1 to 90 bingo caller",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#10172a",
+  "theme_color": "#10172a",
+  "icons": [
+    {
+      "src": "app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
