@@ -324,9 +324,35 @@
 		let speechWarningTimer = null;
 		let speechSerial = 0;
 		let callIntervalMs = 10_000;
+		let screenWakeLock = null;
 
 		const delaySelect = document.getElementById('delaySelect');
 		const footerNote = document.getElementById('footerNote');
+
+		async function keepScreenOn() {
+			if (!('wakeLock' in navigator)) return;
+			try {
+				if (!screenWakeLock) {
+					screenWakeLock = await navigator.wakeLock.request('screen');
+					screenWakeLock.addEventListener('release', () => {
+						screenWakeLock = null;
+					});
+				}
+			} catch (error) {
+				// Wake Lock may be unavailable in some browsers or power-saving modes.
+				screenWakeLock = null;
+			}
+		}
+
+		async function allowScreenSleep() {
+			if (!screenWakeLock) return;
+			try {
+				await screenWakeLock.release();
+			} catch (error) {
+				// The screen lock may already have been released by the browser.
+			}
+			screenWakeLock = null;
+		}
 
 		function getDelaySeconds() {
 			return Number(delaySelect.value);
@@ -465,12 +491,14 @@
 			timerId = null;
 			isRunning = false;
 			isPaused = false;
+			allowScreenSleep();
 		}
 
 		function startCalling() {
 			if (isRunning || isReplaying || callOrder.length >= TOTAL_NUMBERS) return;
 			isPaused = false;
 			isRunning = true;
+			keepScreenOn();
 			setStatus('running', `Calling every ${getDelaySeconds()} seconds`);
 			callNextNumber();
 			if (!isRunning) return;
@@ -481,6 +509,7 @@
 		function pauseCalling() {
 			if (isPaused) {
 				isPaused = false;
+				keepScreenOn();
 				if (isReplaying) {
 					setStatus('running', `Replaying calls every ${getDelaySeconds()} seconds`);
 					timerId = window.setTimeout(replayNext, callIntervalMs);
@@ -498,6 +527,7 @@
 				isRunning = false;
 				isPaused = true;
 				if (speechAvailable) window.speechSynthesis.cancel();
+				allowScreenSleep();
 				setStatus('paused', 'Paused');
 			}
 			updateControls();
@@ -507,6 +537,7 @@
 			if (callOrder.length === 0 || isReplaying) return;
 			window.clearInterval(timerId);
 			window.clearTimeout(timerId);
+			keepScreenOn();
 			isRunning = false;
 			isPaused = false;
 			isReplaying = true;
@@ -527,6 +558,7 @@
 				timerId = null;
 				isReplaying = false;
 				isPaused = callOrder.length < TOTAL_NUMBERS;
+				allowScreenSleep();
 				setStatus(isPaused ? 'paused' : 'ready', isPaused ? 'Replay complete · paused' : 'Replay complete');
 				currentCaption.textContent = isPaused ? 'Replay complete · press Resume to continue calling' : 'Replay complete · all numbers called';
 				updateControls();
@@ -536,6 +568,7 @@
 		function resetGame() {
 			window.clearInterval(timerId);
 			window.clearTimeout(timerId);
+			allowScreenSleep();
 			speechSerial += 1;
 			window.clearTimeout(speechWarningTimer);
 			if (speechAvailable) window.speechSynthesis.cancel();
@@ -576,6 +609,11 @@
 				window.clearTimeout(timerId);
 				timerId = window.setTimeout(replayNext, callIntervalMs);
 				setStatus('running', `Replaying calls every ${getDelaySeconds()} seconds`);
+			}
+		});
+		document.addEventListener('visibilitychange', () => {
+			if (document.visibilityState === 'visible' && (isRunning || (isReplaying && !isPaused))) {
+				keepScreenOn();
 			}
 		});
 		updateControls();
