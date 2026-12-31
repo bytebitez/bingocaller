@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+	<meta name="theme-color" content="#10172a">
+	<title>Bingo Caller — 1 to 90</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #10172a;
+			--panel: #182239;
+			--panel-light: #202c46;
+			--muted: #a7b2c8;
+			--text: #f6f8ff;
+			--accent: #a7f36b;
+			--accent-dark: #5d9e31;
+			--border: rgba(255, 255, 255, .1);
+		}
+
+		* { box-sizing: border-box; }
+
+		body {
+			min-height: 100vh;
+			margin: 0;
+			padding: 32px max(20px, env(safe-area-inset-right)) max(48px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+			background:
+				radial-gradient(ellipse at 50% -20%, rgba(89, 117, 178, .25), transparent 55%),
+				var(--bg);
+			color: var(--text);
+			font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		}
+
+		button { font: inherit; }
+
+		.app { width: min(1100px, 100%); margin: 0 auto; }
+
+		header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 16px;
+			margin-bottom: 26px;
+		}
+
+		.brand { display: flex; align-items: center; gap: 13px; }
+		.brand-mark {
+			display: grid;
+			width: 44px;
+			height: 44px;
+			place-items: center;
+			border-radius: 14px;
+			background: var(--accent);
+			color: #172310;
+			font-size: 22px;
+			font-weight: 900;
+		}
+		h1 { margin: 0; font-size: clamp(20px, 3vw, 26px); letter-spacing: -.04em; }
+		.subtitle { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+
+		.status-pill {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			padding: 9px 13px;
+			border: 1px solid var(--border);
+			border-radius: 999px;
+			color: var(--muted);
+			font-size: 12px;
+			white-space: nowrap;
+		}
+		.status-dot { width: 8px; height: 8px; border-radius: 50%; background: #8490a7; }
+		.status-pill[data-state="running"] .status-dot { background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+		.status-pill[data-state="paused"] .status-dot { background: #ffc766; }
+
+		.main-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(270px, .8fr); gap: 18px; }
+		.panel {
+			border: 1px solid var(--border);
+			border-radius: 22px;
+			background: rgba(24, 34, 57, .92);
+			box-shadow: 0 20px 60px rgba(0, 0, 0, .16);
+		}
+
+		.caller { padding: clamp(20px, 4vw, 34px); text-align: center; }
+		.eyebrow { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+		.current-number {
+			display: grid;
+			width: clamp(150px, 24vw, 205px);
+			aspect-ratio: 1;
+			margin: 18px auto 14px;
+			place-items: center;
+			border: 1px solid rgba(255, 255, 255, .13);
+			border-radius: 50%;
+			background: radial-gradient(circle at 35% 25%, #2c3b59, #1b2740 68%);
+			color: var(--accent);
+			font-size: clamp(76px, 13vw, 112px);
+			font-weight: 850;
+			letter-spacing: -.08em;
+			line-height: 1;
+			font-variant-numeric: tabular-nums;
+			transition: transform .22s ease, background .22s ease;
+		}
+		.current-number.is-active { transform: scale(1.04); background: radial-gradient(circle at 35% 25%, #364f38, #1e352a 72%); }
+		.current-caption { min-height: 22px; color: var(--muted); font-size: 14px; }
+
+		.controls { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 23px; }
+		.control {
+			min-height: 45px;
+			padding: 0 16px;
+			border: 1px solid var(--border);
+			border-radius: 12px;
+			background: var(--panel-light);
+			color: var(--text);
+			font-size: 13px;
+			font-weight: 750;
+			cursor: pointer;
+			transition: transform .15s ease, background .15s ease, opacity .15s ease;
+		}
+		.control:hover:not(:disabled) { transform: translateY(-2px); background: #2a3855; }
+		.control:focus-visible { outline: 3px solid rgba(167, 243, 107, .65); outline-offset: 3px; }
+		.control:disabled { opacity: .42; cursor: not-allowed; }
+		.control.primary { border-color: var(--accent); background: var(--accent); color: #172310; }
+		.control.primary:hover:not(:disabled) { background: #bbff86; }
+		.control.danger { color: #ffb4b4; }
+		.control .icon { margin-right: 6px; }
+
+		.side-panel { display: flex; flex-direction: column; gap: 18px; }
+		.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+		.stat-card { padding: 18px; }
+		.stat-label { color: var(--muted); font-size: 11px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+		.stat-value { margin-top: 8px; font-size: 30px; font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+
+		.history { min-height: 205px; padding: 20px; }
+		.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; font-size: 14px; }
+		.section-heading span:last-child { color: var(--muted); font-size: 12px; font-weight: 500; }
+		.history-list { display: flex; flex-wrap: wrap; gap: 8px; max-height: 220px; overflow-y: auto; overscroll-behavior: contain; }
+		.history-chip {
+			display: grid;
+			min-width: 39px;
+			height: 39px;
+			padding: 0 8px;
+			place-items: center;
+			border: 1px solid rgba(167, 243, 107, .28);
+			border-radius: 12px;
+			background: rgba(167, 243, 107, .1);
+			color: var(--accent);
+			font-size: 14px;
+			font-weight: 800;
+			font-variant-numeric: tabular-nums;
+			animation: pop .22s ease-out;
+		}
+		.history-empty { color: var(--muted); font-size: 13px; line-height: 1.6; }
+
+		.board-panel { margin-top: 18px; padding: clamp(18px, 3vw, 26px); }
+		.board-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+		.board-title { margin: 0; font-size: 15px; }
+		.legend { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+		.legend-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+		.board { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px; }
+		.ball {
+			display: grid;
+			min-height: 42px;
+			place-items: center;
+			border: 1px solid var(--border);
+			border-radius: 11px;
+			background: rgba(255, 255, 255, .035);
+			color: #c6cee0;
+			font-size: 13px;
+			font-weight: 700;
+			font-variant-numeric: tabular-nums;
+			transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease;
+		}
+		.ball.called { border-color: rgba(167, 243, 107, .45); background: rgba(167, 243, 107, .13); color: var(--accent); }
+		.ball.latest { border-color: var(--accent); background: var(--accent); color: #172310; transform: scale(1.08); box-shadow: 0 5px 18px rgba(167, 243, 107, .2); }
+		.footer-note { margin: 15px 2px 0; color: var(--muted); font-size: 12px; text-align: center; }
+		.audio-note { margin: 14px auto 0; max-width: 460px; color: #ffd18a; font-size: 12px; line-height: 1.5; }
+		.audio-note:empty { display: none; }
+
+		@keyframes pop { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: scale(1); } }
+		@media (max-width: 760px) {
+			body { padding: 20px max(14px, env(safe-area-inset-right)) max(34px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+			.main-grid { grid-template-columns: 1fr; }
+			.side-panel { display: grid; grid-template-columns: 1fr 1.4fr; align-items: stretch; }
+			.stats { grid-template-columns: 1fr; }
+			.history { min-height: 150px; }
+		}
+		@media (max-width: 500px) {
+			header { align-items: flex-start; flex-wrap: wrap; }
+			.status-pill { padding: 8px 10px; font-size: 11px; white-space: normal; }
+			.side-panel { grid-template-columns: 1fr; }
+			.stats { grid-template-columns: 1fr 1fr; }
+			.board { gap: 5px; }
+			.ball { min-height: 34px; border-radius: 8px; font-size: 11px; }
+			.control { flex: 1 1 42%; }
+		}
+		@media (prefers-reduced-motion: reduce) {
+			*, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+		}
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div class="brand">
+				<div class="brand-mark" aria-hidden="true">B</div>
+				<div>
+					<h1>Bingo Caller</h1>
+					<p class="subtitle">A friendly voice for your next game</p>
+				</div>
+			</div>
+			<div class="status-pill" id="statusPill" data-state="ready" role="status" aria-live="polite">
+				<span class="status-dot" aria-hidden="true"></span><span id="statusText">Ready to play</span>
+			</div>
+		</header>
+
+		<section class="main-grid" aria-label="Bingo caller controls and call history">
+			<div class="panel caller">
+				<div class="eyebrow">Now calling</div>
+				<div class="current-number" id="currentNumber" aria-live="assertive" aria-label="No number called yet">—</div>
+				<div class="current-caption" id="currentCaption">Press Start to call your first number</div>
+				<div class="controls">
+					<button class="control primary" id="startButton" type="button"><span class="icon" aria-hidden="true">▶</span>Start</button>
+					<button class="control" id="replayButton" type="button" disabled><span class="icon" aria-hidden="true">↻</span>Replay calls</button>
+					<button class="control" id="pauseButton" type="button" disabled><span class="icon" aria-hidden="true">Ⅱ</span>Pause</button>
+					<button class="control danger" id="resetButton" type="button"><span class="icon" aria-hidden="true">⟲</span>Reset</button>
+				</div>
+				<p class="audio-note" id="audioNote" role="status" aria-live="polite"></p>
+			</div>
+
+			<aside class="side-panel" aria-label="Game information">
+				<div class="stats">
+					<div class="panel stat-card">
+						<div class="stat-label">Numbers called</div>
+						<div class="stat-value" id="calledCount">0</div>
+					</div>
+					<div class="panel stat-card">
+						<div class="stat-label">Numbers left</div>
+						<div class="stat-value" id="remainingCount">90</div>
+					</div>
+				</div>
+				<div class="panel history">
+					<h2 class="section-heading"><span>Call history</span><span id="historyCount">0 calls</span></h2>
+					<div class="history-list" id="historyList"><span class="history-empty">Your called numbers will appear here, in order.</span></div>
+				</div>
+			</aside>
+		</section>
+
+		<section class="panel board-panel" aria-labelledby="boardTitle">
+			<div class="board-top">
+				<h2 class="board-title" id="boardTitle">Number board <span style="color: var(--muted); font-weight: 500;">· 1–90</span></h2>
+				<div class="legend"><span class="legend-dot" aria-hidden="true"></span>Called</div>
+			</div>
+			<div class="board" id="numberBoard" role="group" aria-label="Numbers 1 through 90"></div>
+			<p class="footer-note">Numbers are called at random without repeats, with a 10-second gap between calls.</p>
+		</section>
+	</main>
+
+	<script>
+		const TOTAL_NUMBERS = 90;
+		const CALL_INTERVAL_MS = 10_000;
+		const numbers = [];
+		let callOrder = [];
+		let timerId = null;
+		let isRunning = false;
+		let isPaused = false;
+		let isReplaying = false;
+		let replayIndex = 0;
+
+		const board = document.getElementById('numberBoard');
+		const currentNumber = document.getElementById('currentNumber');
+		const currentCaption = document.getElementById('currentCaption');
+		const calledCount = document.getElementById('calledCount');
+		const remainingCount = document.getElementById('remainingCount');
+		const historyList = document.getElementById('historyList');
+		const historyCount = document.getElementById('historyCount');
+		const statusPill = document.getElementById('statusPill');
+		const statusText = document.getElementById('statusText');
+		const startButton = document.getElementById('startButton');
+		const replayButton = document.getElementById('replayButton');
+		const pauseButton = document.getElementById('pauseButton');
+		const resetButton = document.getElementById('resetButton');
+		const audioNote = document.getElementById('audioNote');
+		const speechAvailable = 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function';
+		const audioHelp = 'Voice is unavailable in this browser. Open this page in Chrome or Safari and check your volume.';
+		let voices = [];
+		let speechWarningTimer = null;
+		let speechSerial = 0;
+
+		function loadVoices() {
+			if (!speechAvailable) return;
+			try {
+				voices = window.speechSynthesis.getVoices();
+			} catch (error) {
+				audioNote.textContent = audioHelp;
+			}
+		}
+
+		if (speechAvailable) {
+			loadVoices();
+			if (typeof window.speechSynthesis.addEventListener === 'function') {
+				window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
+			}
+		} else {
+			audioNote.textContent = audioHelp;
+		}
+
+		for (let number = 1; number <= TOTAL_NUMBERS; number += 1) {
+			numbers.push(number);
+			const ball = document.createElement('div');
+			ball.className = 'ball';
+			ball.id = `ball-${number}`;
+			ball.textContent = number;
+			ball.setAttribute('aria-label', `Number ${number}, not called`);
+			board.appendChild(ball);
+		}
+
+		function setStatus(state, text) {
+			statusPill.dataset.state = state;
+			statusText.textContent = text;
+		}
+
+		function updateControls() {
+			const gameOver = callOrder.length === TOTAL_NUMBERS;
+			startButton.disabled = gameOver || isRunning || isReplaying || isPaused;
+			replayButton.disabled = callOrder.length === 0 || isReplaying;
+			pauseButton.disabled = !isRunning && !isPaused && !isReplaying;
+			pauseButton.innerHTML = isPaused
+				? '<span class="icon" aria-hidden="true">▶</span>Resume'
+				: '<span class="icon" aria-hidden="true">Ⅱ</span>Pause';
+			startButton.innerHTML = gameOver
+				? '<span class="icon" aria-hidden="true">✓</span>All called'
+				: '<span class="icon" aria-hidden="true">▶</span>Start';
+		}
+
+		function speak(number) {
+			if (!speechAvailable) return;
+			try {
+				const serial = ++speechSerial;
+				window.clearTimeout(speechWarningTimer);
+				window.speechSynthesis.cancel();
+				window.speechSynthesis.resume();
+				loadVoices();
+				const utterance = new window.SpeechSynthesisUtterance(String(number));
+				const englishVoice = voices.find((voice) => /^en([-_]|$)/i.test(voice.lang));
+				if (englishVoice) utterance.voice = englishVoice;
+				utterance.lang = englishVoice ? englishVoice.lang : 'en-US';
+				utterance.rate = 0.9;
+				utterance.onstart = () => {
+					if (serial !== speechSerial) return;
+					window.clearTimeout(speechWarningTimer);
+					audioNote.textContent = '';
+				};
+				utterance.onerror = (event) => {
+					if (serial !== speechSerial) return;
+					window.clearTimeout(speechWarningTimer);
+					if (event.error !== 'interrupted' && event.error !== 'canceled') audioNote.textContent = audioHelp;
+				};
+				speechWarningTimer = window.setTimeout(() => { audioNote.textContent = audioHelp; }, 4000);
+				window.speechSynthesis.speak(utterance);
+			} catch (error) {
+				audioNote.textContent = audioHelp;
+			}
+		}
+
+		function showNumber(number, replay = false) {
+			currentNumber.textContent = number;
+			currentNumber.setAttribute('aria-label', `Number ${number}`);
+			currentNumber.classList.add('is-active');
+			currentCaption.textContent = replay ? `Replaying call ${replayIndex} of ${callOrder.length}` : `Called number ${callOrder.length} of ${TOTAL_NUMBERS}`;
+
+			document.querySelectorAll('.ball.latest').forEach((ball) => ball.classList.remove('latest'));
+			const ball = document.getElementById(`ball-${number}`);
+			ball.classList.add('called', 'latest');
+			ball.setAttribute('aria-label', `Number ${number}, called`);
+
+			calledCount.textContent = callOrder.length;
+			remainingCount.textContent = TOTAL_NUMBERS - callOrder.length;
+			historyCount.textContent = `${callOrder.length} ${callOrder.length === 1 ? 'call' : 'calls'}`;
+			historyList.replaceChildren();
+			callOrder.forEach((calledNumber) => {
+				const chip = document.createElement('span');
+				chip.className = 'history-chip';
+				chip.textContent = calledNumber;
+				chip.setAttribute('aria-label', `Called number ${calledNumber}`);
+				historyList.appendChild(chip);
+			});
+			speak(number);
+		}
+
+		function callNextNumber() {
+			if (callOrder.length >= TOTAL_NUMBERS) {
+				stopCalling();
+				setStatus('ready', 'All 90 numbers called');
+				currentCaption.textContent = 'That’s a full house — all numbers have been called!';
+				updateControls();
+				return;
+			}
+
+			const available = numbers.filter((number) => !callOrder.includes(number));
+			const next = available[Math.floor(Math.random() * available.length)];
+			callOrder.push(next);
+			showNumber(next);
+
+			if (callOrder.length === TOTAL_NUMBERS) {
+				stopCalling();
+				setStatus('ready', 'All 90 numbers called');
+				currentCaption.textContent = 'That’s a full house — all numbers have been called!';
+			}
+			updateControls();
+		}
+
+		function stopCalling() {
+			window.clearInterval(timerId);
+			timerId = null;
+			isRunning = false;
+			isPaused = false;
+		}
+
+		function startCalling() {
+			if (isRunning || isReplaying || callOrder.length >= TOTAL_NUMBERS) return;
+			isPaused = false;
+			isRunning = true;
+			setStatus('running', 'Calling every 10 seconds');
+			callNextNumber();
+			if (!isRunning) return;
+			timerId = window.setInterval(callNextNumber, CALL_INTERVAL_MS);
+			updateControls();
+		}
+
+		function pauseCalling() {
+			if (isPaused) {
+				isPaused = false;
+				if (isReplaying) {
+					setStatus('running', 'Replaying calls');
+					timerId = window.setTimeout(replayNext, CALL_INTERVAL_MS);
+				} else {
+					isRunning = true;
+					setStatus('running', 'Calling every 10 seconds');
+					timerId = window.setInterval(callNextNumber, CALL_INTERVAL_MS);
+				}
+			} else if (isRunning || isReplaying) {
+				window.clearInterval(timerId);
+				window.clearTimeout(timerId);
+				speechSerial += 1;
+				window.clearTimeout(speechWarningTimer);
+				timerId = null;
+				isRunning = false;
+				isPaused = true;
+				if (speechAvailable) window.speechSynthesis.cancel();
+				setStatus('paused', 'Paused');
+			}
+			updateControls();
+		}
+
+		function replayCalls() {
+			if (callOrder.length === 0 || isReplaying) return;
+			window.clearInterval(timerId);
+			window.clearTimeout(timerId);
+			isRunning = false;
+			isPaused = false;
+			isReplaying = true;
+			replayIndex = 0;
+			setStatus('running', 'Replaying calls');
+			currentCaption.textContent = 'Playing called numbers in order…';
+			updateControls();
+			replayNext();
+		}
+
+		function replayNext() {
+			if (!isReplaying || isPaused) return;
+			replayIndex += 1;
+			showNumber(callOrder[replayIndex - 1], true);
+			if (replayIndex < callOrder.length) {
+				timerId = window.setTimeout(replayNext, CALL_INTERVAL_MS);
+			} else {
+				timerId = null;
+				isReplaying = false;
+				isPaused = callOrder.length < TOTAL_NUMBERS;
+				setStatus(isPaused ? 'paused' : 'ready', isPaused ? 'Replay complete · paused' : 'Replay complete');
+				currentCaption.textContent = isPaused ? 'Replay complete · press Resume to continue calling' : 'Replay complete · all numbers called';
+				updateControls();
+			}
+		}
+
+		function resetGame() {
+			window.clearInterval(timerId);
+			window.clearTimeout(timerId);
+			speechSerial += 1;
+			window.clearTimeout(speechWarningTimer);
+			if (speechAvailable) window.speechSynthesis.cancel();
+			timerId = null;
+			isRunning = false;
+			isPaused = false;
+			isReplaying = false;
+			replayIndex = 0;
+			callOrder = [];
+			currentNumber.textContent = '—';
+			currentNumber.setAttribute('aria-label', 'No number called yet');
+			currentNumber.classList.remove('is-active');
+			currentCaption.textContent = 'Press Start to call your first number';
+			calledCount.textContent = '0';
+			remainingCount.textContent = TOTAL_NUMBERS;
+			historyCount.textContent = '0 calls';
+			historyList.innerHTML = '<span class="history-empty">Your called numbers will appear here, in order.</span>';
+			document.querySelectorAll('.ball').forEach((ball) => {
+				ball.classList.remove('called', 'latest');
+				ball.setAttribute('aria-label', `Number ${ball.textContent}, not called`);
+			});
+			setStatus('ready', 'Ready to play');
+			updateControls();
+		}
+
+		startButton.addEventListener('click', startCalling);
+		replayButton.addEventListener('click', replayCalls);
+		pauseButton.addEventListener('click', pauseCalling);
+		resetButton.addEventListener('click', resetGame);
+		updateControls();
+	</script>
+</body>
+</html>
